@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Escrow Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --primary:       #1a365d;
+      --primary-mid:   #2c5282;
+      --primary-light: #3182ce;
+      --accent:        #319795;
+      --success:       #38a169;
+      --success-bg:    #f0fff4;
+      --success-light: #c6f6d5;
+      --warning:       #c05621;
+      --warning-bg:    #fffaf0;
+      --warning-light: #feebc8;
+      --danger:        #c53030;
+      --danger-bg:     #fff5f5;
+      --danger-light:  #fed7d7;
+      --info:          #2b6cb0;
+      --info-bg:       #ebf8ff;
+      --info-light:    #bee3f8;
+      --purple:        #6b46c1;
+      --purple-light:  #e9d8fd;
+      --gold:          #b7791f;
+      --gold-light:    #fefcbf;
+      --bg:            #edf2f7;
+      --card-bg:       #ffffff;
+      --text:          #1a202c;
+      --text-mid:      #4a5568;
+      --text-light:    #718096;
+      --border:        #e2e8f0;
+      --border-mid:    #cbd5e0;
+      --shadow:        0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.05);
+      --shadow-md:     0 4px 6px -1px rgba(0,0,0,0.08), 0 2px 4px -1px rgba(0,0,0,0.04);
+      --shadow-lg:     0 10px 25px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
+      --radius:        14px;
+      --radius-sm:     8px;
+      --radius-xs:     5px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    /* ── HEADER ─────────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #1a365d 0%, #2c5282 55%, #2b6cb0 100%);
+      color: #fff;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    }
+
+    .header-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px 12px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-icon { font-size: 1.6rem; }
+    .brand h1  { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.4px; }
+    .brand sub  { font-size: 0.65rem; opacity: 0.65; font-weight: 400; letter-spacing: 0.05em; display:block; margin-top:-2px; }
+
+    .header-actions { display: flex; gap: 8px; }
+
+    /* ── BUTTONS ─────────────────────────────── */
+    .btn {
+      border: none; cursor: pointer; font-family: inherit; font-weight: 600;
+      border-radius: var(--radius-sm); transition: filter .15s, box-shadow .15s, transform .1s;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; outline: none;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-xs  { padding: 4px 10px;  font-size: 0.72rem; }
+    .btn-sm  { padding: 6px 14px;  font-size: 0.8rem;  }
+    .btn-md  { padding: 9px 18px;  font-size: 0.875rem; }
+    .btn-lg  { padding: 11px 24px; font-size: 0.95rem; }
+
+    .btn-ghost   { background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+    .btn-ghost:hover   { background: rgba(255,255,255,0.25); }
+    .btn-primary { background: var(--primary-light); color: #fff; }
+    .btn-primary:hover { filter: brightness(1.12); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { filter: brightness(1.1); }
+    .btn-danger  { background: var(--danger); color: #fff; }
+    .btn-danger:hover  { filter: brightness(1.1); }
+    .btn-accent  { background: linear-gradient(135deg, #38b2ac, #2c7a7b); color: #fff; }
+    .btn-accent:hover  { filter: brightness(1.1); }
+    .btn-secondary { background: var(--border); color: var(--text-mid); }
+    .btn-secondary:hover { background: var(--border-mid); }
+    .btn-outline { background: transparent; color: var(--primary-light); border: 1.5px solid var(--primary-light); }
+    .btn-outline:hover { background: var(--info-bg); }
+
+    /* ── HEADER STATS ────────────────────────── */
+    .header-stats {
+      display: flex;
+    }
+    .stat-cell {
+      flex: 1; padding: 10px 20px; text-align: center;
+      border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .stat-cell:last-child { border-right: none; }
+    .stat-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.09em; opacity: .7; font-weight: 700; margin-bottom: 2px; }
+    .stat-value { font-size: 1.2rem; font-weight: 800; }
+    .stat-sub   { font-size: 0.65rem; opacity: .6; margin-top: 1px; }
+
+    /* ── FILTER BAR ─────────────────────────── */
+    .filter-bar {
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tab-set {
+      display: flex;
+      background: var(--bg);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 2px;
+    }
+    .tab {
+      padding: 5px 13px; border-radius: 6px; font-size: 0.78rem; font-weight: 600;
+      cursor: pointer; border: none; background: transparent;
+      color: var(--text-light); font-family: inherit; transition: all .15s;
+    }
+    .tab.active { background: #fff; color: var(--primary); box-shadow: var(--shadow); }
+
+    .divider-v { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; }
+
+    .label-sm { font-size: 0.75rem; font-weight: 600; color: var(--text-light); }
+
+    .select-pill {
+      padding: 5px 10px; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      font-family: inherit; font-size: 0.78rem; font-weight: 600; color: var(--text);
+      background: #fff; cursor: pointer; outline: none; transition: border-color .15s;
+    }
+    .select-pill:focus { border-color: var(--primary-light); }
+
+    .filter-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+    .search-box {
+      padding: 6px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      font-family: inherit; font-size: 0.8rem; outline: none; width: 190px; transition: border-color .15s;
+    }
+    .search-box:focus { border-color: var(--primary-light); }
+
+    /* ── MAIN ────────────────────────────────── */
+    .main { padding: 22px 24px; max-width: 1440px; margin: 0 auto; }
+
+    /* ── ALERT BANNERS ───────────────────────── */
+    .alert-banner {
+      border-radius: var(--radius-sm);
+      padding: 10px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .alert-overdue  { background: var(--danger-bg);  border: 1px solid var(--danger-light);  color: var(--danger);  }
+    .alert-upcoming { background: var(--warning-bg); border: 1px solid var(--warning-light); color: var(--warning); }
+    .alert-icon { font-size: 1.1rem; flex-shrink: 0; }
+
+    /* ── GRID ────────────────────────────────── */
+    .bucket-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 20px;
+    }
+
+    /* ── BUCKET CARD ─────────────────────────── */
+    .bucket-card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-md);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      transition: transform .15s, box-shadow .15s;
+      display: flex;
+      flex-direction: column;
+    }
+    .bucket-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+
+    .card-stripe { height: 5px; flex-shrink: 0; }
+
+    .card-header {
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .card-header-main { flex: 1; min-width: 0; }
+    .card-name  { font-size: 0.98rem; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-meta-line { font-size: 0.72rem; color: var(--text-light); margin-top: 3px; }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 3px;
+      padding: 2px 8px; border-radius: 20px;
+      font-size: 0.67rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .badge-healthy  { background: var(--success-light); color: #276749; }
+    .badge-ontrack  { background: var(--info-light);    color: #1a4a8a; }
+    .badge-warning  { background: var(--warning-light); color: #7b341e; }
+    .badge-critical { background: var(--danger-light);  color: #822727; }
+    .badge-upcoming { background: var(--gold-light);    color: #744210; }
+    .badge-overdue  { background: var(--danger-light);  color: #822727; }
+    .badge-funded   { background: var(--success-light); color: #22543d; }
+
+    /* card-menu */
+    .card-menu { position: relative; flex-shrink: 0; }
+    .menu-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-light); padding: 3px 7px; border-radius: 5px;
+      font-size: 1rem; line-height: 1; transition: background .12s;
+    }
+    .menu-btn:hover { background: var(--bg); }
+    .menu-dropdown {
+      position: absolute; right: 0; top: calc(100% + 4px);
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      box-shadow: var(--shadow-lg); z-index: 50; min-width: 160px; display: none;
+    }
+    .menu-dropdown.open { display: block; }
+    .menu-item {
+      display: block; width: 100%; text-align: left;
+      padding: 8px 14px; font-size: 0.82rem; font-family: inherit;
+      border: none; background: none; cursor: pointer; color: var(--text);
+      transition: background .1s;
+    }
+    .menu-item:hover { background: var(--bg); }
+    .menu-item.danger { color: var(--danger); }
+    .menu-item.danger:hover { background: var(--danger-bg); }
+    .menu-sep { height: 1px; background: var(--border); margin: 4px 0; }
+
+    /* card body */
+    .card-body { padding: 14px 16px 10px; }
+
+    .balance-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+    .balance-main { font-size: 1.55rem; font-weight: 800; color: var(--text); }
+    .balance-of   { font-size: 0.8rem; color: var(--text-light); }
+
+    .progress-track {
+      background: var(--bg); border-radius: 100px; height: 9px;
+      margin-bottom: 12px; overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 100px; transition: width .5s cubic-bezier(.4,0,.2,1);
+    }
+    .fill-healthy  { background: linear-gradient(90deg, #38a169, #68d391); }
+    .fill-funded   { background: linear-gradient(90deg, #276749, #38a169); }
+    .fill-ontrack  { background: linear-gradient(90deg, #3182ce, #63b3ed); }
+    .fill-warning  { background: linear-gradient(90deg, #c05621, #ed8936); }
+    .fill-critical { background: linear-gradient(90deg, #c53030, #fc8181); }
+
+    .card-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-bottom: 2px;
+    }
+    .cstat {
+      background: var(--bg); border-radius: var(--radius-xs);
+      padding: 7px 10px;
+    }
+    .cstat-label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-light); font-weight: 700; margin-bottom: 2px; }
+    .cstat-value { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .cstat-value.accent { color: var(--primary-light); }
+    .cstat-value.green  { color: var(--success); }
+    .cstat-value.red    { color: var(--danger); }
+    .cstat-value.orange { color: var(--warning); }
+
+    /* card actions */
+    .card-footer {
+      border-top: 1px solid var(--border);
+      background: #fafafa;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: auto;
+    }
+    .card-footer .btn { flex: 1; justify-content: center; }
+    .toggle-tx {
+      background: none; border: none; cursor: pointer;
+      font-size: 0.72rem; font-weight: 700; font-family: inherit;
+      color: var(--primary-light); padding: 0 4px; white-space: nowrap;
+      transition: color .12s;
+    }
+    .toggle-tx:hover { text-decoration: underline; }
+
+    /* ── TRANSACTION PANEL ───────────────────── */
+    .tx-panel { overflow: hidden; }
+    .tx-panel-inner { padding: 0; }
+
+    .tx-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .tx-table th {
+      text-align: left; padding: 7px 12px;
+      font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.07em;
+      color: var(--text-light); font-weight: 700; background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0;
+    }
+    .tx-table td { padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .tx-table tbody tr:last-child td { border-bottom: none; }
+    .tx-table tbody tr:hover td { background: #f7fafc; }
+
+    .tx-dep  { color: var(--success); font-weight: 700; }
+    .tx-pay  { color: var(--danger);  font-weight: 700; }
+    .tx-bal  { font-weight: 600; color: var(--text-mid); }
+    .tx-note { color: var(--text-light); font-size: 0.72rem; }
+
+    .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .dot-dep { background: var(--success); }
+    .dot-pay { background: var(--danger);  }
+
+    .tx-del {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-light); padding: 2px 5px; border-radius: 4px;
+      font-size: 0.72rem; transition: all .12s;
+    }
+    .tx-del:hover { background: var(--danger-light); color: var(--danger); }
+
+    .no-tx { padding: 18px; text-align: center; color: var(--text-light); font-size: 0.8rem; }
+
+    /* ── EMPTY / LOADING ─────────────────────── */
+    .empty-state {
+      text-align: center; padding: 70px 24px;
+    }
+    .empty-icon { font-size: 3.2rem; display: block; margin-bottom: 14px; }
+    .empty-state h3 { font-size: 1.1rem; font-weight: 700; color: var(--text-mid); margin-bottom: 6px; }
+    .empty-state p  { font-size: 0.875rem; color: var(--text-light); margin-bottom: 18px; }
+
+    .loading-state { text-align: center; padding: 70px; color: var(--text-light); }
+    .spinner {
+      display: inline-block; width: 26px; height: 26px;
+      border: 3px solid var(--border); border-top-color: var(--primary-light);
+      border-radius: 50%; animation: spin .7s linear infinite; margin-bottom: 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── MODALS ──────────────────────────────── */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(15,25,50,0.55);
+      z-index: 1000; display: flex; align-items: center; justify-content: center;
+      padding: 16px; backdrop-filter: blur(3px);
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .overlay.open { opacity: 1; pointer-events: all; }
+
+    .modal {
+      background: #fff; border-radius: var(--radius);
+      box-shadow: 0 25px 60px rgba(0,0,0,0.22);
+      width: 100%; max-width: 480px; max-height: 92vh; overflow-y: auto;
+      transform: translateY(16px) scale(.98);
+      transition: transform .2s;
+    }
+    .overlay.open .modal { transform: translateY(0) scale(1); }
+    .modal-lg { max-width: 640px; }
+
+    .modal-head {
+      padding: 18px 22px 14px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: #fff; z-index: 5;
+    }
+    .modal-head h2 { font-size: 1.05rem; font-weight: 700; }
+    .modal-close {
+      background: none; border: none; cursor: pointer; padding: 4px 8px;
+      border-radius: 6px; font-size: 1rem; color: var(--text-light); transition: all .12s;
+    }
+    .modal-close:hover { background: var(--bg); color: var(--text); }
+
+    .modal-body { padding: 18px 22px; }
+    .modal-foot {
+      padding: 12px 22px; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; justify-content: flex-end;
+    }
+
+    /* ── FORMS ───────────────────────────────── */
+    .fg { margin-bottom: 14px; }
+    .fg:last-child { margin-bottom: 0; }
+    .fr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+    label {
+      display: block; font-size: 0.75rem; font-weight: 700;
+      color: var(--text-mid); margin-bottom: 4px; letter-spacing: 0.02em;
+    }
+    label .req { color: var(--danger); margin-left: 2px; }
+
+    input[type=text], input[type=number], input[type=date], input[type=password], select, textarea {
+      width: 100%; padding: 8px 12px; border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm); font-family: inherit; font-size: 0.875rem;
+      color: var(--text); outline: none; transition: border-color .15s; background: #fff;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary-light); }
+    textarea { resize: vertical; min-height: 60px; }
+
+    .input-wrap { position: relative; }
+    .input-pre { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-light); font-weight: 600; font-size: 0.9rem; pointer-events: none; }
+    .input-wrap input { padding-left: 22px; }
+
+    .form-help { font-size: 0.7rem; color: var(--text-light); margin-top: 3px; }
+
+    /* setup special */
+    .setup-hero { text-align: center; padding: 16px 0 20px; }
+    .setup-hero .h-icon { font-size: 2.8rem; display: block; margin-bottom: 10px; }
+    .setup-hero p { font-size: 0.85rem; color: var(--text-mid); line-height: 1.6; }
+
+    /* ── TOASTS ──────────────────────────────── */
+    #toast-rack {
+      position: fixed; bottom: 22px; right: 22px; z-index: 2000;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .toast {
+      background: var(--text); color: #fff; padding: 10px 16px;
+      border-radius: var(--radius-sm); font-size: 0.83rem; font-weight: 500;
+      box-shadow: var(--shadow-lg); max-width: 300px;
+      animation: toastIn .2s ease, toastOut .3s ease 2.7s forwards;
+    }
+    .toast.ok  { background: #276749; }
+    .toast.err { background: var(--danger); }
+    @keyframes toastIn  { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+    @keyframes toastOut { to   { transform: translateX(110%); opacity: 0; } }
+
+    /* ── RESPONSIVE ──────────────────────────── */
+    @media (max-width: 600px) {
+      .main { padding: 14px; }
+      .filter-bar { gap: 7px; }
+      .fr { grid-template-columns: 1fr; }
+      .search-box { width: 140px; }
+      .header-stats { overflow-x: auto; scrollbar-width: none; }
+      .stat-cell { min-width: 90px; }
+      .header-top { padding: 12px 16px 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════════════════ HEADER ══════════════════════════ -->
+<header class="header">
+  <div class="header-top">
+    <div class="brand">
+      <span class="brand-icon">🏦</span>
+      <div>
+        <h1>Escrow Tracker</h1>
+        <sub>Personal Savings Buckets</sub>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-ghost btn-sm" onclick="showSetup()">⚙️ Settings</button>
+      <button class="btn btn-accent btn-sm" onclick="showBucketModal(null)">＋ New Bucket</button>
+    </div>
+  </div>
+  <div class="header-stats" id="hstats">
+    <div class="stat-cell"><div class="stat-label">Total Saved</div><div class="stat-value">—</div></div>
+    <div class="stat-cell"><div class="stat-label">Total Goal</div><div class="stat-value">—</div></div>
+    <div class="stat-cell"><div class="stat-label">Bi-Weekly Target</div><div class="stat-value">—</div></div>
+    <div class="stat-cell"><div class="stat-label">Buckets On Track</div><div class="stat-value">—</div></div>
+  </div>
+</header>
+
+<!-- ══════════════════════════ FILTER BAR ══════════════════════ -->
+<div class="filter-bar">
+  <div class="tab-set" id="tabs">
+    <button class="tab active" data-f="all">All</button>
+    <button class="tab" data-f="healthy">Healthy</button>
+    <button class="tab" data-f="attention">Needs Attention</button>
+    <button class="tab" data-f="upcoming">Due Soon</button>
+  </div>
+  <div class="divider-v"></div>
+  <span class="label-sm">View:</span>
+  <select class="select-pill" id="view-sel" onchange="setView(this.value)">
+    <option value="biweekly">Bi-Weekly</option>
+    <option value="monthly">Monthly</option>
+    <option value="weekly">Weekly</option>
+  </select>
+  <div class="divider-v"></div>
+  <select class="select-pill" id="sort-sel" onchange="setSort(this.value)">
+    <option value="date">Sort: Due Date</option>
+    <option value="status">Sort: Status</option>
+    <option value="name">Sort: Name</option>
+    <option value="balance">Sort: Balance</option>
+    <option value="pct">Sort: % Funded</option>
+  </select>
+  <div class="filter-right">
+    <input class="search-box" id="srch" type="text" placeholder="🔍 Search…" oninput="setSearch(this.value)">
+  </div>
+</div>
+
+<!-- ══════════════════════════ MAIN ════════════════════════════ -->
+<main class="main">
+  <div id="content">
+    <div class="loading-state"><div class="spinner"></div><br>Initializing…</div>
+  </div>
+</main>
+
+<!-- ══════════════════════════ TOASTS ══════════════════════════ -->
+<div id="toast-rack"></div>
+
+<!-- ══════════════════════════ MODALS ══════════════════════════ -->
+
+<!-- Setup Modal -->
+<div class="overlay" id="m-setup">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Connect to Supabase</h2>
+      <button class="modal-close" onclick="closeModal('m-setup')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="setup-hero">
+        <span class="h-icon">🔐</span>
+        <p>Your credentials are stored <strong>only in this browser</strong> (localStorage) and are never committed to any code file.</p>
+      </div>
+      <div class="fg">
+        <label>Supabase Project URL</label>
+        <input type="text" id="sb-url" placeholder="https://xxxxxxxxxx.supabase.co">
+        <p class="form-help">Supabase project → Settings → API → Project URL</p>
+      </div>
+      <div class="fg">
+        <label>Anon / Public Key</label>
+        <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1Ni…">
+        <p class="form-help">Settings → API → Project API keys → <strong>anon public</strong></p>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-md" onclick="closeModal('m-setup')">Cancel</button>
+      <button class="btn btn-primary btn-md" onclick="saveSetup()">🔌 Connect &amp; Load</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bucket Modal -->
+<div class="overlay" id="m-bucket">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="bucket-title">New Bucket</h2>
+      <button class="modal-close" onclick="closeModal('m-bucket')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="b-id">
+      <div class="fg">
+        <label>Bucket Name <span class="req">*</span></label>
+        <input type="text" id="b-name" placeholder="e.g. House Insurance, Car Insurance">
+      </div>
+      <div class="fr">
+        <div class="fg">
+          <label>Starting Balance</label>
+          <div class="input-wrap"><span class="input-pre">$</span><input type="number" id="b-start" placeholder="0.00" step="0.01" min="0"></div>
+          <p class="form-help">Amount already saved</p>
+        </div>
+        <div class="fg">
+          <label>Savings Goal <span class="req">*</span></label>
+          <div class="input-wrap"><span class="input-pre">$</span><input type="number" id="b-goal" placeholder="0.00" step="0.01" min="0.01"></div>
+          <p class="form-help">Total needed by due date</p>
+        </div>
+      </div>
+      <div class="fr">
+        <div class="fg">
+          <label>Next Payment Date <span class="req">*</span></label>
+          <input type="date" id="b-date">
+        </div>
+        <div class="fg">
+          <label>Frequency</label>
+          <select id="b-freq">
+            <option value="annual">Annual</option>
+            <option value="semi-annual">Semi-Annual (2×/yr)</option>
+            <option value="quarterly">Quarterly (4×/yr)</option>
+            <option value="monthly">Monthly</option>
+            <option value="weekly">Weekly</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+      </div>
+      <div class="fr">
+        <div class="fg">
+          <label>Expected Bill Amount</label>
+          <div class="input-wrap"><span class="input-pre">$</span><input type="number" id="b-bill" placeholder="0.00" step="0.01" min="0"></div>
+          <p class="form-help">Informational — last bill</p>
+        </div>
+        <div class="fg">
+          <label>Card Color</label>
+          <select id="b-color">
+            <option value="#3182ce">🔵 Ocean Blue</option>
+            <option value="#319795">🩵 Teal</option>
+            <option value="#38a169">🟢 Emerald</option>
+            <option value="#805ad5">🟣 Purple</option>
+            <option value="#d69e2e">🟡 Gold</option>
+            <option value="#e53e3e">🔴 Crimson</option>
+            <option value="#dd6b20">🟠 Copper</option>
+            <option value="#d53f8c">🩷 Rose</option>
+            <option value="#2d3748">⚫ Slate</option>
+          </select>
+        </div>
+      </div>
+      <div class="fg">
+        <label>Notes</label>
+        <textarea id="b-notes" placeholder="Policy #, provider, account number…"></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-md" onclick="closeModal('m-bucket')">Cancel</button>
+      <button class="btn btn-primary btn-md" onclick="saveBucket()">Save Bucket</button>
+    </div>
+  </div>
+</div>
+
+<!-- Transaction Modal -->
+<div class="overlay" id="m-tx">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="tx-title">Add Transaction</h2>
+      <button class="modal-close" onclick="closeModal('m-tx')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="tx-bid">
+      <input type="hidden" id="tx-type">
+      <div class="fr">
+        <div class="fg">
+          <label id="tx-amt-lbl">Amount <span class="req">*</span></label>
+          <div class="input-wrap"><span class="input-pre">$</span><input type="number" id="tx-amt" placeholder="0.00" step="0.01" min="0.01"></div>
+        </div>
+        <div class="fg">
+          <label>Date <span class="req">*</span></label>
+          <input type="date" id="tx-date">
+        </div>
+      </div>
+      <div class="fg" id="next-date-wrap" style="display:none">
+        <label>Update Next Payment Date <span style="font-weight:400;color:var(--text-light)">(optional)</span></label>
+        <input type="date" id="tx-next-date">
+        <p class="form-help">Set this to roll the bucket forward to the next billing cycle.</p>
+      </div>
+      <div class="fg">
+        <label>Notes</label>
+        <input type="text" id="tx-notes" placeholder="Paycheck date, bill number, insurance co…">
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-secondary btn-md" onclick="closeModal('m-tx')">Cancel</button>
+      <button class="btn btn-primary btn-md" id="tx-save-btn" onclick="saveTx()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════ SCRIPT ══════════════════════════ -->
+<script>
+// ─── SUPABASE ────────────────────────────────────────────────────
+let SB = null;
+function initSB(url, key) { SB = window.supabase.createClient(url, key); }
+
+// ─── STATE ───────────────────────────────────────────────────────
+const S = {
+  buckets:  [],
+  txMap:    {},       // { bucketId: [tx, ...] }
+  filter:   'all',
+  sort:     'date',
+  search:   '',
+  view:     'biweekly',
+  openTx:   new Set(),
+};
+
+// ─── BOOTSTRAP ───────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', async () => {
+  const url = localStorage.getItem('sb_url');
+  const key = localStorage.getItem('sb_key');
+  if (!url || !key) {
+    showSetup();
+    document.getElementById('content').innerHTML = `
+      <div class="empty-state">
+        <span class="empty-icon">🔐</span>
+        <h3>Connect your database to get started</h3>
+        <p>Click Settings to enter your Supabase credentials. It only takes a minute.</p>
+        <button class="btn btn-primary btn-md" onclick="showSetup()">⚙️ Open Settings</button>
+      </div>`;
+    renderHeader(0, 0, 0, 0, 0);
+    return;
+  }
+  initSB(url, key);
+  await loadAll();
+});
+
+// ─── DATA ────────────────────────────────────────────────────────
+async function loadAll() {
+  setLoading(true);
+  try {
+    const { data: bkts, error: be } = await SB
+      .from('buckets').select('*').eq('is_active', true)
+      .order('next_payment_date', { ascending: true });
+    if (be) throw be;
+    S.buckets = bkts || [];
+
+    S.txMap = {};
+    if (S.buckets.length) {
+      const ids = S.buckets.map(b => b.id);
+      const { data: txs, error: te } = await SB
+        .from('transactions').select('*').in('bucket_id', ids)
+        .order('date', { ascending: false });
+      if (te) throw te;
+      (txs || []).forEach(t => {
+        (S.txMap[t.bucket_id] = S.txMap[t.bucket_id] || []).push(t);
+      });
+    }
+    render();
+  } catch (e) {
+    console.error(e);
+    toast('Failed to load: ' + (e.message || e), 'err');
+    setLoading(false);
+  }
+}
+
+async function dbCreateBucket(d) {
+  const { data, error } = await SB.from('buckets').insert([d]).select().single();
+  if (error) throw error;
+  return data;
+}
+async function dbUpdateBucket(id, d) {
+  const { error } = await SB.from('buckets').update({ ...d, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw error;
+}
+async function dbArchiveBucket(id) {
+  const { error } = await SB.from('buckets').update({ is_active: false }).eq('id', id);
+  if (error) throw error;
+}
+async function dbCreateTx(d) {
+  const { data, error } = await SB.from('transactions').insert([d]).select().single();
+  if (error) throw error;
+  return data;
+}
+async function dbDeleteTx(id) {
+  const { error } = await SB.from('transactions').delete().eq('id', id);
+  if (error) throw error;
+}
+
+// ─── CALCULATIONS ─────────────────────────────────────────────────
+function balance(bucket) {
+  const txs = S.txMap[bucket.id] || [];
+  const net = txs.reduce((s, t) => s + (t.type === 'deposit' ? +t.amount : -t.amount), 0);
+  return +parseFloat(bucket.starting_balance || 0) + net;
+}
+
+function daysUntil(ds) {
+  if (!ds) return Infinity;
+  const now = new Date(); now.setHours(0,0,0,0);
+  const d = new Date(ds + 'T00:00:00');
+  return Math.round((d - now) / 86400000);
+}
+
+function contrib(bucket, view) {
+  const bal  = balance(bucket);
+  const goal = +parseFloat(bucket.savings_goal || 0);
+  const need = Math.max(0, goal - bal);
+  const days = daysUntil(bucket.next_payment_date);
+  if (!isFinite(days) || days <= 0) return need;
+  const div = { biweekly: 14, monthly: 30.44, weekly: 7 }[view] || 14;
+  const periods = days / div;
+  return periods > 0 ? need / periods : need;
+}
+
+function status(bucket) {
+  const bal  = balance(bucket);
+  const goal = +parseFloat(bucket.savings_goal || 0);
+  const pct  = goal > 0 ? bal / goal : 0;
+  const days = daysUntil(bucket.next_payment_date);
+  if (pct >= 1)          return 'funded';
+  if (days < 0)          return 'overdue';
+  if (days <= 30)        return 'upcoming';
+  if (pct >= 0.85)       return 'healthy';
+  if (pct >= 0.5)        return 'ontrack';
+  if (pct >= 0.25)       return 'warning';
+  return 'critical';
+}
+
+const STATUS_ORDER = { overdue:0, critical:1, warning:2, upcoming:3, ontrack:4, healthy:5, funded:6 };
+
+function filtered() {
+  let bkts = [...S.buckets];
+  if (S.search) {
+    const q = S.search.toLowerCase();
+    bkts = bkts.filter(b => b.name.toLowerCase().includes(q) || (b.notes||'').toLowerCase().includes(q));
+  }
+  if (S.filter !== 'all') {
+    bkts = bkts.filter(b => {
+      const st = status(b);
+      if (S.filter === 'healthy')   return st === 'healthy' || st === 'ontrack' || st === 'funded';
+      if (S.filter === 'attention') return st === 'warning' || st === 'critical' || st === 'overdue';
+      if (S.filter === 'upcoming')  return st === 'upcoming';
+      return true;
+    });
+  }
+  bkts.sort((a, b) => {
+    switch (S.sort) {
+      case 'name':    return a.name.localeCompare(b.name);
+      case 'balance': return balance(b) - balance(a);
+      case 'pct':     {
+        const pg = v => +(parseFloat(v.savings_goal)||0);
+        return (balance(b)/pg(b)) - (balance(a)/pg(a));
+      }
+      case 'status':  return STATUS_ORDER[status(a)] - STATUS_ORDER[status(b)];
+      default:        return daysUntil(a.next_payment_date) - daysUntil(b.next_payment_date);
+    }
+  });
+  return bkts;
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────
+function render() {
+  const totalBal  = S.buckets.reduce((s, b) => s + balance(b), 0);
+  const totalGoal = S.buckets.reduce((s, b) => s + +(parseFloat(b.savings_goal)||0), 0);
+  const totalCtrib= S.buckets.reduce((s, b) => s + contrib(b, S.view), 0);
+  const onTrack   = S.buckets.filter(b => ['healthy','ontrack','funded'].includes(status(b))).length;
+  renderHeader(totalBal, totalGoal, totalCtrib, onTrack, S.buckets.length);
+  renderContent();
+}
+
+function renderHeader(bal, goal, ctrib, onTrack, total) {
+  const vl = { biweekly:'Bi-Weekly Target', monthly:'Monthly Target', weekly:'Weekly Target' }[S.view] || 'Bi-Weekly Target';
+  document.getElementById('hstats').innerHTML = `
+    <div class="stat-cell">
+      <div class="stat-label">Total Saved</div>
+      <div class="stat-value">${fmt(bal)}</div>
+      <div class="stat-sub">${total} bucket${total!==1?'s':''}</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Total Goal</div>
+      <div class="stat-value">${fmt(goal)}</div>
+      <div class="stat-sub">${fmt(Math.max(0,goal-bal))} remaining</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">${vl}</div>
+      <div class="stat-value">${fmt(ctrib)}</div>
+      <div class="stat-sub">paycheck transfer</div>
+    </div>
+    <div class="stat-cell">
+      <div class="stat-label">Buckets On Track</div>
+      <div class="stat-value">${onTrack} / ${total}</div>
+      <div class="stat-sub">${total>0?Math.round(onTrack/total*100):0}% healthy</div>
+    </div>`;
+}
+
+function renderContent() {
+  const bkts = filtered();
+
+  const overdue = S.buckets.filter(b => status(b) === 'overdue');
+  const soon    = S.buckets.filter(b => status(b) === 'upcoming');
+
+  let banners = '';
+  if (overdue.length) banners += `<div class="alert-banner alert-overdue">
+    <span class="alert-icon">❗</span>
+    <div><strong>Overdue:</strong> ${overdue.map(b=>esc(b.name)).join(', ')}</div></div>`;
+  if (soon.length)    banners += `<div class="alert-banner alert-upcoming">
+    <span class="alert-icon">⏰</span>
+    <div><strong>Due within 30 days:</strong> ${soon.map(b=>`${esc(b.name)} (${daysUntil(b.next_payment_date)}d)`).join(', ')}</div></div>`;
+
+  if (!bkts.length) {
+    const noData = S.buckets.length === 0;
+    document.getElementById('content').innerHTML = banners + `
+      <div class="empty-state">
+        <span class="empty-icon">${noData?'💰':'🔍'}</span>
+        <h3>${noData?'No buckets yet':'Nothing matches your filter'}</h3>
+        <p>${noData?'Create your first escrow bucket to start tracking.':'Try adjusting the filter or search.'}</p>
+        ${noData?`<button class="btn btn-primary btn-md" onclick="showBucketModal(null)">＋ Create First Bucket</button>`:''}
+      </div>`;
+    return;
+  }
+
+  document.getElementById('content').innerHTML = banners +
+    `<div class="bucket-grid">${bkts.map(renderCard).join('')}</div>`;
+}
+
+function renderCard(b) {
+  const bal   = balance(b);
+  const goal  = +(parseFloat(b.savings_goal)||0);
+  const pct   = goal > 0 ? Math.min(1, bal/goal) : 0;
+  const st    = status(b);
+  const days  = daysUntil(b.next_payment_date);
+  const c     = contrib(b, S.view);
+  const txs   = S.txMap[b.id] || [];
+  const open  = S.openTx.has(b.id);
+  const color = b.color || '#3182ce';
+
+  const ST = {
+    funded:   { cls:'badge-funded',   lbl:'✅ Fully Funded' },
+    healthy:  { cls:'badge-healthy',  lbl:'✅ Healthy'       },
+    ontrack:  { cls:'badge-ontrack',  lbl:'🔵 On Track'      },
+    warning:  { cls:'badge-warning',  lbl:'🟡 Needs Attn.'   },
+    critical: { cls:'badge-critical', lbl:'🔴 Critical'       },
+    upcoming: { cls:'badge-upcoming', lbl:'⏰ Due Soon'       },
+    overdue:  { cls:'badge-overdue',  lbl:'❗ Overdue'       },
+  };
+  const FC = { funded:'fill-funded', healthy:'fill-healthy', ontrack:'fill-ontrack', warning:'fill-warning', critical:'fill-critical', upcoming:'fill-warning', overdue:'fill-critical' };
+  const sc  = ST[st]   || ST.ontrack;
+  const fc  = FC[st]   || 'fill-ontrack';
+  const vl  = { biweekly:'Bi-Weekly', monthly:'Monthly', weekly:'Weekly' }[S.view];
+  const dstr = !isFinite(days) ? '—' : days < 0 ? `${Math.abs(days)}d overdue` : days === 0 ? 'Due today' : `${days}d away`;
+  const dateStr = b.next_payment_date ? fmtDate(b.next_payment_date) : 'No date';
+
+  const balColor = st === 'funded' || st === 'healthy' ? 'green'
+                  : st === 'critical' || st === 'overdue' ? 'red'
+                  : st === 'warning'  ? 'orange'
+                  : 'accent';
+
+  const contribDisplay = !isFinite(c) || c === 0 && bal >= goal
+    ? `<span class="cstat-value green">✅ Funded</span>`
+    : `<span class="cstat-value ${balColor}">${fmt(c)}</span>`;
+
+  return `
+  <div class="bucket-card" id="card-${b.id}">
+    <div class="card-stripe" style="background:${color}"></div>
+    <div class="card-header">
+      <div class="card-header-main">
+        <div class="card-name">${esc(b.name)}</div>
+        <div class="card-meta-line">📅 ${dateStr} · ${dstr} · ${capitalize(b.payment_frequency||'annual')}</div>
+      </div>
+      <span class="badge ${sc.cls}">${sc.lbl}</span>
+      <div class="card-menu">
+        <button class="menu-btn" onclick="toggleMenu('${b.id}',event)">⋯</button>
+        <div class="menu-dropdown" id="menu-${b.id}">
+          <button class="menu-item" onclick="showBucketModal('${b.id}')">✏️ Edit Bucket</button>
+          <button class="menu-item" onclick="showTxModal('${b.id}','deposit')">＋ Add Deposit</button>
+          <button class="menu-item" onclick="showTxModal('${b.id}','payment')">− Record Payment</button>
+          <div class="menu-sep"></div>
+          <button class="menu-item danger" onclick="archiveBucket('${b.id}')">🗑️ Delete Bucket</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="balance-row">
+        <div class="balance-main">${fmt(bal)}</div>
+        <div class="balance-of">of ${fmt(goal)}</div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill ${fc}" style="width:${(pct*100).toFixed(1)}%"></div>
+      </div>
+      <div class="card-stats">
+        <div class="cstat">
+          <div class="cstat-label">${vl} Target</div>
+          ${contribDisplay}
+        </div>
+        <div class="cstat">
+          <div class="cstat-label">Still Needed</div>
+          <div class="cstat-value">${fmt(Math.max(0, goal-bal))}</div>
+        </div>
+        <div class="cstat">
+          <div class="cstat-label">% Funded</div>
+          <div class="cstat-value ${balColor}">${(pct*100).toFixed(0)}%</div>
+        </div>
+        <div class="cstat">
+          <div class="cstat-label">Transactions</div>
+          <div class="cstat-value">${txs.length}</div>
+        </div>
+      </div>
+      ${b.notes ? `<p style="font-size:.72rem;color:var(--text-light);margin-top:8px;padding:6px 8px;background:var(--bg);border-radius:var(--radius-xs);">📝 ${esc(b.notes)}</p>` : ''}
+    </div>
+
+    <div class="card-footer">
+      <button class="btn btn-success btn-sm" onclick="showTxModal('${b.id}','deposit')">＋ Deposit</button>
+      <button class="btn btn-danger btn-sm"  onclick="showTxModal('${b.id}','payment')">− Payment</button>
+      <button class="toggle-tx" onclick="toggleTx('${b.id}')">
+        ${open ? '▲ Hide' : '▼ History'} (${txs.length})
+      </button>
+    </div>
+
+    <div class="tx-panel" id="txp-${b.id}">
+      ${open ? renderTxPanel(b, txs) : ''}
+    </div>
+  </div>`;
+}
+
+function renderTxPanel(b, txs) {
+  if (!txs.length) return `<div class="no-tx">No transactions yet — add a deposit to get started.</div>`;
+
+  // Build running balance from oldest to newest, then show newest first
+  const sorted = [...txs].sort((a,z) => new Date(a.date) - new Date(z.date));
+  let runBal = +(parseFloat(b.starting_balance)||0);
+  const withBal = sorted.map(t => {
+    runBal += t.type === 'deposit' ? +t.amount : -t.amount;
+    return { ...t, rb: runBal };
+  }).reverse();
+
+  const rows = withBal.map(t => `
+    <tr>
+      <td>${fmtDate(t.date)}</td>
+      <td><span class="dot dot-${t.type==='deposit'?'dep':'pay'}"></span>${t.type==='deposit'?'Deposit':'Payment'}</td>
+      <td class="tx-${t.type==='deposit'?'dep':'pay'}">${t.type==='deposit'?'＋':'−'}${fmt(t.amount)}</td>
+      <td class="tx-bal">${fmt(t.rb)}</td>
+      <td class="tx-note">${esc(t.notes||'')}</td>
+      <td><button class="tx-del" onclick="delTx('${t.id}','${b.id}')" title="Delete">✕</button></td>
+    </tr>`).join('');
+
+  return `<div class="tx-panel-inner">
+    <table class="tx-table">
+      <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance</th><th>Notes</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+  </div>`;
+}
+
+// ─── SETUP MODAL ──────────────────────────────────────────────────
+function showSetup() {
+  document.getElementById('sb-url').value = localStorage.getItem('sb_url') || '';
+  document.getElementById('sb-key').value = localStorage.getItem('sb_key') || '';
+  openModal('m-setup');
+}
+
+async function saveSetup() {
+  const url = document.getElementById('sb-url').value.trim();
+  const key = document.getElementById('sb-key').value.trim();
+  if (!url || !key) { toast('Please enter both fields', 'err'); return; }
+  localStorage.setItem('sb_url', url);
+  localStorage.setItem('sb_key', key);
+  initSB(url, key);
+  closeModal('m-setup');
+  toast('Connected! Loading data…', 'ok');
+  await loadAll();
+}
+
+// ─── BUCKET MODAL ─────────────────────────────────────────────────
+function showBucketModal(id) {
+  closeMenus();
+  const b = id ? S.buckets.find(x => x.id === id) : null;
+  document.getElementById('bucket-title').textContent = b ? 'Edit Bucket' : 'New Bucket';
+  document.getElementById('b-id').value      = b?.id || '';
+  document.getElementById('b-name').value    = b?.name || '';
+  document.getElementById('b-start').value   = b?.starting_balance ?? '';
+  document.getElementById('b-goal').value    = b?.savings_goal ?? '';
+  document.getElementById('b-date').value    = b?.next_payment_date || '';
+  document.getElementById('b-freq').value    = b?.payment_frequency || 'annual';
+  document.getElementById('b-bill').value    = b?.payment_amount ?? '';
+  document.getElementById('b-color').value   = b?.color || '#3182ce';
+  document.getElementById('b-notes').value   = b?.notes || '';
+  openModal('m-bucket');
+  setTimeout(() => document.getElementById('b-name').focus(), 150);
+}
+
+async function saveBucket() {
+  const id   = document.getElementById('b-id').value;
+  const name = document.getElementById('b-name').value.trim();
+  const goal = parseFloat(document.getElementById('b-goal').value);
+  if (!name)      { toast('Bucket name is required', 'err'); return; }
+  if (!goal || goal <= 0) { toast('Savings goal must be > 0', 'err'); return; }
+
+  const data = {
+    name,
+    starting_balance: parseFloat(document.getElementById('b-start').value)   || 0,
+    savings_goal:     goal,
+    next_payment_date: document.getElementById('b-date').value  || null,
+    payment_frequency: document.getElementById('b-freq').value,
+    payment_amount:   parseFloat(document.getElementById('b-bill').value)    || null,
+    color:            document.getElementById('b-color').value,
+    notes:            document.getElementById('b-notes').value.trim()         || null,
+  };
+
+  try {
+    if (id) { await dbUpdateBucket(id, data); toast('Bucket updated!', 'ok'); }
+    else     { await dbCreateBucket(data);    toast('Bucket created!', 'ok'); }
+    closeModal('m-bucket');
+    await loadAll();
+  } catch(e) { toast('Error: ' + (e.message||e), 'err'); }
+}
+
+// ─── TRANSACTION MODAL ────────────────────────────────────────────
+function showTxModal(bucketId, type) {
+  closeMenus();
+  const b = S.buckets.find(x => x.id === bucketId);
+  const isDeposit = type === 'deposit';
+  document.getElementById('tx-title').textContent =
+    isDeposit ? `Add Deposit → ${b?.name}` : `Record Payment → ${b?.name}`;
+  document.getElementById('tx-bid').value   = bucketId;
+  document.getElementById('tx-type').value  = type;
+  document.getElementById('tx-amt').value   = '';
+  document.getElementById('tx-date').value  = today();
+  document.getElementById('tx-notes').value = '';
+  document.getElementById('tx-next-date').value = '';
+  document.getElementById('next-date-wrap').style.display = isDeposit ? 'none' : 'block';
+  const btn = document.getElementById('tx-save-btn');
+  btn.textContent = isDeposit ? '＋ Add Deposit' : '− Record Payment';
+  btn.className = `btn btn-md ${isDeposit ? 'btn-success' : 'btn-danger'}`;
+  openModal('m-tx');
+  setTimeout(() => document.getElementById('tx-amt').focus(), 150);
+}
+
+async function saveTx() {
+  const bid    = document.getElementById('tx-bid').value;
+  const type   = document.getElementById('tx-type').value;
+  const amount = parseFloat(document.getElementById('tx-amt').value);
+  const date   = document.getElementById('tx-date').value;
+  const notes  = document.getElementById('tx-notes').value.trim();
+  const nxt    = document.getElementById('tx-next-date').value;
+
+  if (!amount || amount <= 0) { toast('Enter a valid amount', 'err'); return; }
+  if (!date)                  { toast('Date is required',     'err'); return; }
+
+  try {
+    await dbCreateTx({ bucket_id: bid, type, amount, date, notes: notes || null });
+    if (type === 'payment' && nxt) {
+      await dbUpdateBucket(bid, { next_payment_date: nxt });
+    }
+    toast(type === 'deposit' ? 'Deposit saved!' : 'Payment recorded!', 'ok');
+    closeModal('m-tx');
+    await loadAll();
+  } catch(e) { toast('Error: ' + (e.message||e), 'err'); }
+}
+
+// ─── INTERACTIONS ─────────────────────────────────────────────────
+function toggleTx(id) {
+  S.openTx.has(id) ? S.openTx.delete(id) : S.openTx.add(id);
+  render();
+}
+
+function toggleMenu(id, e) {
+  e.stopPropagation();
+  const el = document.getElementById('menu-' + id);
+  const wasOpen = el?.classList.contains('open');
+  closeMenus();
+  if (!wasOpen && el) el.classList.add('open');
+}
+
+function closeMenus() {
+  document.querySelectorAll('.menu-dropdown.open').forEach(el => el.classList.remove('open'));
+}
+document.addEventListener('click', closeMenus);
+
+function setView(v)   { S.view   = v; render(); }
+function setSort(v)   { S.sort   = v; renderContent(); }
+function setSearch(v) { S.search = v; renderContent(); }
+
+document.getElementById('tabs').addEventListener('click', e => {
+  const tab = e.target.closest('.tab');
+  if (!tab) return;
+  document.querySelectorAll('#tabs .tab').forEach(t => t.classList.toggle('active', t === tab));
+  S.filter = tab.dataset.f;
+  renderContent();
+});
+
+async function archiveBucket(id) {
+  closeMenus();
+  const b = S.buckets.find(x => x.id === id);
+  if (!confirm(`Delete "${b?.name}"?\n\nAll transactions will also be removed. This cannot be undone.`)) return;
+  try {
+    await dbArchiveBucket(id);
+    toast('Bucket removed', 'ok');
+    S.openTx.delete(id);
+    await loadAll();
+  } catch(e) { toast('Error: ' + (e.message||e), 'err'); }
+}
+
+async function delTx(txId, bucketId) {
+  if (!confirm('Delete this transaction?')) return;
+  try {
+    await dbDeleteTx(txId);
+    toast('Transaction deleted', 'ok');
+    await loadAll();
+  } catch(e) { toast('Error: ' + (e.message||e), 'err'); }
+}
+
+// ─── MODAL HELPERS ────────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id)?.classList.add('open'); }
+function closeModal(id) { document.getElementById(id)?.classList.remove('open'); }
+
+document.querySelectorAll('.overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) closeModal(el.id); });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    document.querySelectorAll('.overlay.open').forEach(el => closeModal(el.id));
+  }
+});
+
+// ─── UTILITIES ────────────────────────────────────────────────────
+function fmt(n) {
+  return new Intl.NumberFormat('en-US', { style:'currency', currency:'USD' }).format(n || 0);
+}
+function fmtDate(s) {
+  if (!s) return '';
+  const d = new Date(s + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+function esc(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function capitalize(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+function setLoading(v) {
+  if (v) document.getElementById('content').innerHTML =
+    `<div class="loading-state"><div class="spinner"></div><br>Loading…</div>`;
+}
+function toast(msg, type='') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast-rack').appendChild(el);
+  setTimeout(() => el.remove(), 3300);
+}
+</script>
+</body>
+</html>
