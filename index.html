@@ -818,20 +818,38 @@ function contrib(bucket, view) {
 
 function status(bucket) {
   const bal  = balance(bucket);
-  const ms   = (S.msMap[bucket.id] || []).filter(m => !m.is_paid);
-  // For milestone buckets: status vs. total plan, urgency vs. next due date
-  const goal = ms.length > 0
-    ? ms.reduce((s, m) => s + +m.amount, 0)
-    : +parseFloat(bucket.savings_goal || 0);
-  const date = ms.length > 0 ? ms[0].due_date : bucket.next_payment_date;
-  const pct  = goal > 0 ? bal / goal : 0;
+  const nm   = nextMs(bucket.id);
+  // Status is always based on the NEXT milestone only (not the full plan)
+  const goal = nm ? +nm.amount : +parseFloat(bucket.savings_goal || 0);
+  const date = nm ? nm.due_date : bucket.next_payment_date;
   const days = daysUntil(date);
-  if (pct >= 1)       return 'funded';
-  if (days < 0)       return 'overdue';
-  if (days <= 30)     return 'upcoming';
-  if (pct >= 0.85)    return 'healthy';
-  if (pct >= 0.5)     return 'ontrack';
-  if (pct >= 0.25)    return 'warning';
+  const pct  = goal > 0 ? bal / goal : 0;
+
+  if (pct >= 1)    return 'funded';
+  if (days < 0)    return 'overdue';
+  if (days <= 30)  return 'upcoming';
+
+  if (nm) {
+    // "On pace" check: compare what you need per paycheck now vs. what was planned from the start
+    const periodsLeft = Math.max(1, days / 14);
+    const needRate    = Math.max(0, goal - bal) / periodsLeft;
+    if (needRate === 0) return 'funded';
+    // Total period from bucket creation to this milestone's due date
+    const created   = new Date(bucket.created_at || Date.now());
+    const due       = new Date(date + 'T00:00:00');
+    const totalDays = Math.max(days, (due - created) / 86400000);
+    const idealRate = goal / (totalDays / 14); // what you'd need saving from scratch
+    const ratio     = idealRate / needRate;    // >= 1 means on or ahead of pace
+    if (ratio >= 1.0)  return 'healthy';
+    if (ratio >= 0.80) return 'ontrack';
+    if (ratio >= 0.55) return 'warning';
+    return 'critical';
+  }
+
+  // Simple bucket (no milestones): use static % thresholds
+  if (pct >= 0.85)  return 'healthy';
+  if (pct >= 0.5)   return 'ontrack';
+  if (pct >= 0.25)  return 'warning';
   return 'critical';
 }
 
@@ -941,14 +959,11 @@ function renderContent() {
 }
 
 function renderCard(b) {
-  const bal      = balance(b);
-  const nm       = nextMs(b.id);
-  const hasMs    = hasMilestones(b.id);
-  const msUnpaid = (S.msMap[b.id] || []).filter(m => !m.is_paid);
-  // For milestone buckets: measure progress vs. TOTAL plan, not just next milestone
-  const goal = hasMs && msUnpaid.length > 0
-    ? msUnpaid.reduce((s, m) => s + +m.amount, 0)
-    : +parseFloat(b.savings_goal||0);
+  const bal   = balance(b);
+  const nm    = nextMs(b.id);
+  const hasMs = hasMilestones(b.id);
+  // Card stats (% funded, Still Needed, progress bar) focus on NEXT milestone only
+  const goal = nm ? +nm.amount : +parseFloat(b.savings_goal||0);
   const date = nm ? nm.due_date : b.next_payment_date;
   const pct  = goal > 0 ? Math.min(1, bal/goal) : 0;
   const st   = status(b);
@@ -986,7 +1001,7 @@ function renderCard(b) {
     : `<span class="cstat-value ${balColor}">${fmt(c)}</span>`;
 
   // Progress label
-  const progressOf = hasMs ? `of ${fmt(goal)} total plan` : `of ${fmt(goal)}`;
+  const progressOf = nm ? `of ${fmt(goal)} next` : `of ${fmt(goal)}`;
 
   return `
   <div class="bucket-card">
