@@ -795,19 +795,14 @@ function contrib(bucket, view) {
   const ms  = (S.msMap[bucket.id] || []).filter(m => !m.is_paid);
 
   if (ms.length > 0) {
-    // Total still owed across ALL upcoming milestones minus current balance
+    // Flat annual budget: total goal ÷ pay periods per year
     const totalOwed = ms.reduce((s, m) => s + +m.amount, 0);
-    const netNeeded = Math.max(0, totalOwed - bal);
-    if (netNeeded === 0) return 0;
-    // Divide by periods until the LAST milestone — flat rate that covers the full plan
-    const lastMs = ms[ms.length - 1];
-    const days = daysUntil(lastMs.due_date);
-    if (!isFinite(days) || days <= 0) return netNeeded;
-    const div = { biweekly: 14, monthly: 30.44, weekly: 7 }[view] || 14;
-    return netNeeded / (days / div);
+    if (bal >= totalOwed) return 0; // fully covered
+    const periodsPerYear = { biweekly: 26, monthly: 12, weekly: 52 }[view] || 26;
+    return totalOwed / periodsPerYear;
   }
 
-  // Simple bucket fallback
+  // Simple bucket (no milestones): time-based calculation
   const goal = +parseFloat(bucket.savings_goal || 0);
   const need = Math.max(0, goal - bal);
   const days = daysUntil(bucket.next_payment_date);
