@@ -792,11 +792,25 @@ function hasMilestones(bid) {
 
 function contrib(bucket, view) {
   const bal = balance(bucket);
-  const nm  = nextMs(bucket.id);
-  const goal = nm ? +nm.amount : +parseFloat(bucket.savings_goal || 0);
-  const date = nm ? nm.due_date : bucket.next_payment_date;
+  const ms  = (S.msMap[bucket.id] || []).filter(m => !m.is_paid);
+
+  if (ms.length > 0) {
+    // Total still owed across ALL upcoming milestones minus current balance
+    const totalOwed = ms.reduce((s, m) => s + +m.amount, 0);
+    const netNeeded = Math.max(0, totalOwed - bal);
+    if (netNeeded === 0) return 0;
+    // Divide by periods until the LAST milestone — flat rate that covers the full plan
+    const lastMs = ms[ms.length - 1];
+    const days = daysUntil(lastMs.due_date);
+    if (!isFinite(days) || days <= 0) return netNeeded;
+    const div = { biweekly: 14, monthly: 30.44, weekly: 7 }[view] || 14;
+    return netNeeded / (days / div);
+  }
+
+  // Simple bucket fallback
+  const goal = +parseFloat(bucket.savings_goal || 0);
   const need = Math.max(0, goal - bal);
-  const days = daysUntil(date);
+  const days = daysUntil(bucket.next_payment_date);
   if (!isFinite(days) || days <= 0) return need;
   const div = { biweekly: 14, monthly: 30.44, weekly: 7 }[view] || 14;
   return need / (days / div);
@@ -804,9 +818,12 @@ function contrib(bucket, view) {
 
 function status(bucket) {
   const bal  = balance(bucket);
-  const nm   = nextMs(bucket.id);
-  const goal = nm ? +nm.amount : +parseFloat(bucket.savings_goal || 0);
-  const date = nm ? nm.due_date : bucket.next_payment_date;
+  const ms   = (S.msMap[bucket.id] || []).filter(m => !m.is_paid);
+  // For milestone buckets: status vs. total plan, urgency vs. next due date
+  const goal = ms.length > 0
+    ? ms.reduce((s, m) => s + +m.amount, 0)
+    : +parseFloat(bucket.savings_goal || 0);
+  const date = ms.length > 0 ? ms[0].due_date : bucket.next_payment_date;
   const pct  = goal > 0 ? bal / goal : 0;
   const days = daysUntil(date);
   if (pct >= 1)       return 'funded';
@@ -924,9 +941,14 @@ function renderContent() {
 }
 
 function renderCard(b) {
-  const bal  = balance(b);
-  const nm   = nextMs(b.id);
-  const goal = nm ? +nm.amount : +parseFloat(b.savings_goal||0);
+  const bal      = balance(b);
+  const nm       = nextMs(b.id);
+  const hasMs    = hasMilestones(b.id);
+  const msUnpaid = (S.msMap[b.id] || []).filter(m => !m.is_paid);
+  // For milestone buckets: measure progress vs. TOTAL plan, not just next milestone
+  const goal = hasMs && msUnpaid.length > 0
+    ? msUnpaid.reduce((s, m) => s + +m.amount, 0)
+    : +parseFloat(b.savings_goal||0);
   const date = nm ? nm.due_date : b.next_payment_date;
   const pct  = goal > 0 ? Math.min(1, bal/goal) : 0;
   const st   = status(b);
@@ -935,7 +957,6 @@ function renderCard(b) {
   const txs  = S.txMap[b.id] || [];
   const open = S.openTx.has(b.id);
   const color = b.color || '#3182ce';
-  const hasMs = hasMilestones(b.id);
 
   const ST = {
     funded:   { cls:'badge-funded',   lbl:'✅ Fully Funded' },
@@ -965,7 +986,7 @@ function renderCard(b) {
     : `<span class="cstat-value ${balColor}">${fmt(c)}</span>`;
 
   // Progress label
-  const progressOf = nm ? `of ${fmt(goal)} next` : `of ${fmt(goal)}`;
+  const progressOf = hasMs ? `of ${fmt(goal)} total plan` : `of ${fmt(goal)}`;
 
   return `
   <div class="bucket-card">
