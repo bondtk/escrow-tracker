@@ -795,11 +795,12 @@ function contrib(bucket, view) {
   const ms  = (S.msMap[bucket.id] || []).filter(m => !m.is_paid);
 
   if (ms.length > 0) {
-    // Flat annual budget: total goal ÷ pay periods per year
-    const totalOwed = ms.reduce((s, m) => s + +m.amount, 0);
-    if (bal >= totalOwed) return 0; // fully covered
+    // Use the bucket's annual savings_goal ÷ pay periods per year.
+    // This stays stable regardless of how many future milestones are loaded.
+    const annualGoal = +parseFloat(bucket.savings_goal || 0);
+    if (annualGoal === 0) return 0;
     const periodsPerYear = { biweekly: 26, monthly: 12, weekly: 52 }[view] || 26;
-    return totalOwed / periodsPerYear;
+    return annualGoal / periodsPerYear;
   }
 
   // Simple bucket (no milestones): time-based calculation
