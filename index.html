@@ -1121,11 +1121,11 @@ function renderRegister(b, txs) {
       <td><span class="dot dot-${t.type==='deposit'?'dep':'pay'}"></span>${t.type==='deposit'?'Deposit':'Payment'}</td>
       <td class="tx-${t.type==='deposit'?'dep':'pay'}">${t.type==='deposit'?'＋':'−'}${fmt(t.amount)}</td>
       <td class="tx-bal">${fmt(t.rb)}</td>
-      <td class="tx-note">${esc(t.notes||'')}</td>
       <td class="tx-actions">
         <button class="tx-edit" onclick="editTx('${t.id}','${b.id}')" title="Edit">✏️</button>
         <button class="tx-del"  onclick="delTx('${t.id}','${b.id}')"  title="Delete">✕</button>
       </td>
+      <td class="tx-note">${esc(t.notes||'')}</td>
     </tr>`).join('');
 
   return `
@@ -1133,10 +1133,12 @@ function renderRegister(b, txs) {
       <span class="register-title">📒 Checkbook Register</span>
       <span class="register-bal">Balance: ${fmt(bal)}</span>
     </div>
-    <table class="tx-table">
-      <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance</th><th>Notes</th><th></th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table>`;
+    <div style="overflow-x:auto">
+      <table class="tx-table">
+        <thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Balance</th><th></th><th>Notes</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
 }
 
 // ─── SETUP MODAL ──────────────────────────────────
