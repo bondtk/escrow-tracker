@@ -298,12 +298,14 @@
     .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
     .dot-dep { background: var(--success); }
     .dot-pay { background: var(--danger);  }
-    .tx-del {
+    .tx-actions { white-space: nowrap; }
+    .tx-del, .tx-edit {
       background: none; border: none; cursor: pointer;
       color: var(--text-light); padding: 2px 5px; border-radius: 4px;
       font-size: 0.72rem; transition: all .12s;
     }
-    .tx-del:hover { background: var(--danger-light); color: var(--danger); }
+    .tx-del:hover  { background: var(--danger-light); color: var(--danger); }
+    .tx-edit:hover { background: var(--bg-hover); color: var(--primary); }
     .no-tx { padding: 18px; text-align: center; color: var(--text-light); font-size: 0.8rem; }
 
     /* ── EMPTY / LOADING ─────────────────────── */
@@ -611,6 +613,7 @@
     <div class="modal-body">
       <input type="hidden" id="tx-bid">
       <input type="hidden" id="tx-type">
+      <input type="hidden" id="tx-id">
 
       <!-- milestone selector (payments on milestone buckets) -->
       <div class="fg" id="ms-sel-wrap" style="display:none">
@@ -746,6 +749,10 @@ async function dbArchiveBucket(id) {
 async function dbCreateTx(d) {
   const { data, error } = await SB.from('transactions').insert([d]).select().single();
   if (error) throw error; return data;
+}
+async function dbUpdateTx(id, d) {
+  const { error } = await SB.from('transactions').update(d).eq('id', id);
+  if (error) throw error;
 }
 async function dbDeleteTx(id) {
   const { error } = await SB.from('transactions').delete().eq('id', id);
@@ -1115,7 +1122,10 @@ function renderRegister(b, txs) {
       <td class="tx-${t.type==='deposit'?'dep':'pay'}">${t.type==='deposit'?'＋':'−'}${fmt(t.amount)}</td>
       <td class="tx-bal">${fmt(t.rb)}</td>
       <td class="tx-note">${esc(t.notes||'')}</td>
-      <td><button class="tx-del" onclick="delTx('${t.id}','${b.id}')" title="Delete">✕</button></td>
+      <td class="tx-actions">
+        <button class="tx-edit" onclick="editTx('${t.id}','${b.id}')" title="Edit">✏️</button>
+        <button class="tx-del"  onclick="delTx('${t.id}','${b.id}')"  title="Delete">✕</button>
+      </td>
     </tr>`).join('');
 
   return `
@@ -1288,6 +1298,35 @@ async function saveBucket() {
 }
 
 // ─── TRANSACTION MODAL ────────────────────────────
+function editTx(txId, bucketId) {
+  // Find the transaction across all loaded tx
+  const tx = (S.txMap[bucketId] || []).find(t => t.id === txId);
+  if (!tx) { toast('Entry not found','err'); return; }
+  const b = S.buckets.find(x => x.id === bucketId);
+  const isDeposit = tx.type === 'deposit';
+
+  document.getElementById('tx-title').textContent =
+    `Edit ${isDeposit ? 'Deposit' : 'Payment'} → ${b?.name}`;
+  document.getElementById('tx-id').value    = txId;
+  document.getElementById('tx-bid').value   = bucketId;
+  document.getElementById('tx-type').value  = tx.type;
+  document.getElementById('tx-amt').value   = tx.amount;
+  document.getElementById('tx-date').value  = tx.date;
+  document.getElementById('tx-notes').value = tx.notes || '';
+  document.getElementById('tx-next-date').value = '';
+
+  // Hide milestone selector and next-date in edit mode (don't re-wire milestone links)
+  document.getElementById('ms-sel-wrap').style.display    = 'none';
+  document.getElementById('next-date-wrap').style.display = 'none';
+
+  const btn = document.getElementById('tx-save-btn');
+  btn.textContent = '💾 Save Changes';
+  btn.className   = 'btn btn-primary btn-md';
+
+  openModal('m-tx');
+  setTimeout(() => document.getElementById('tx-amt').focus(), 150);
+}
+
 function showTxModal(bucketId, type) {
   closeMenus();
   const b = S.buckets.find(x=>x.id===bucketId);
@@ -1295,6 +1334,7 @@ function showTxModal(bucketId, type) {
 
   document.getElementById('tx-title').textContent =
     isDeposit ? `Add Deposit → ${b?.name}` : `Record Payment → ${b?.name}`;
+  document.getElementById('tx-id').value    = '';   // clear edit mode
   document.getElementById('tx-bid').value   = bucketId;
   document.getElementById('tx-type').value  = type;
   document.getElementById('tx-amt').value   = '';
@@ -1343,6 +1383,7 @@ function onMsSelect(msId) {
 }
 
 async function saveTx() {
+  const txId   = document.getElementById('tx-id').value;
   const bid    = document.getElementById('tx-bid').value;
   const type   = document.getElementById('tx-type').value;
   const amount = parseFloat(document.getElementById('tx-amt').value);
@@ -1355,6 +1396,14 @@ async function saveTx() {
   if (!date)              { toast('Date is required','err');     return; }
 
   try {
+    if (txId) {
+      // Edit mode — update existing entry
+      await dbUpdateTx(txId, { type, amount, date, notes: notes||null });
+      toast('Entry updated!', 'ok');
+      closeModal('m-tx');
+      await loadAll();
+      return;
+    }
     await dbCreateTx({ bucket_id:bid, type, amount, date, notes: notes||null });
 
     // Mark milestone as paid if one was selected
