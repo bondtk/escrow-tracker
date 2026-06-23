@@ -148,7 +148,7 @@
     .alert-icon { font-size: 1.1rem; flex-shrink: 0; }
 
     /* ── GRID ────────────────────────────────── */
-    .bucket-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .bucket-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 20px; max-width: 1400px; }
 
     /* ── BUCKET CARD ─────────────────────────── */
     .bucket-card {
@@ -281,14 +281,20 @@
     .register-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-light); }
     .register-bal   { font-size: 0.8rem; font-weight: 700; color: var(--text-mid); }
 
-    .tx-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .tx-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; table-layout: fixed; }
+    .tx-table th:nth-child(1) { width: 72px; }   /* Date */
+    .tx-table th:nth-child(2) { width: 70px; }   /* Type */
+    .tx-table th:nth-child(3) { width: 80px; }   /* Amount */
+    .tx-table th:nth-child(4) { width: 80px; }   /* Balance */
+    .tx-table th:nth-child(5) { width: 56px; }   /* Actions */
+    .tx-table th:nth-child(6) { width: auto; }   /* Notes — takes remaining space */
     .tx-table th {
-      text-align: left; padding: 7px 12px;
+      text-align: left; padding: 7px 8px;
       font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.07em;
       color: var(--text-light); font-weight: 700; background: var(--bg);
       border-bottom: 1px solid var(--border);
     }
-    .tx-table td { padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    .tx-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .tx-table tbody tr:last-child td { border-bottom: none; }
     .tx-table tbody tr:hover td { background: #f7fafc; }
     .tx-dep  { color: var(--success); font-weight: 700; }
